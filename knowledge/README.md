@@ -149,6 +149,49 @@ search metadata; it never stores full conversation text. Retrieval APIs are in
 There are no embeddings, vector DB calls, network calls, or LLM extraction in this
 milestone.
 
+## Candidate extraction
+
+`scripts/extract_candidates.js` runs reviewed rule bundles (`rule_bundle.schema.json`)
+against `knowledge/datasets/drafts/processed_conversations.json` and writes candidates
+for human review. It is deterministic: no AI/LLM, no network, no embeddings.
+
+```bash
+node scripts/extract_candidates.js --bundle path/to/intents.bundle.json --dry-run
+node scripts/extract_candidates.js --bundle path/to/intents.bundle.json --bundle path/to/quotations.bundle.json
+```
+
+Options: `--input <file>`, `--output-dir <dir>` (default
+`knowledge/datasets/drafts/extraction`), `--force` to rewrite an existing run.
+One bundle per dataset.
+
+Output per run:
+
+```text
+knowledge/datasets/drafts/extraction/<run_id>/
+├── candidates/<dataset>.json   # candidate_file.schema.json
+└── manifest.json               # run_manifest.schema.json, written last
+```
+
+Identifiers:
+
+- `source_ref` = `src_` + hash of the processed `.txt` path; source file names never
+  appear in candidates.
+- `run_id` = hash of pipeline/extractor versions, the exact input file bytes, and each
+  bundle hash. Same inputs → same `run_id`; an existing run is not rewritten without
+  `--force`.
+- `candidate_id` = hash of dataset, rule id/version, `source_ref`, conversation
+  `content_sha256`, message indexes, and payload. It does not include `run_id`, so a
+  candidate keeps its id across runs while its evidence is unchanged. Identical matches
+  collapse into one candidate.
+
+`payload` is `{ emit, captures }`. `emit` comes from the rule. `captures` can contain
+short matched snippets (regex matches, numeric literals), so `knowledge/datasets/drafts/`
+is ignored by Git. Only `normalized` conversations with messages are evaluated. Console
+and error output contain run ids, counts, and paths only.
+
+Next step (not built yet): apply `review_decisions.schema.json` to a run and write
+approved records into the curated datasets.
+
 Historical quotations extend `knowledge/datasets/schemas/quotations.schema.json` with
 evidence pointers, `observed_quote` / `candidate_rule` / `exception` classification,
 optional positive `quoted_price_thb`, and evidence-backed centimeter sizes. A historical

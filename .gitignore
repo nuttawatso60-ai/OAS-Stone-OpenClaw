@@ -45,6 +45,8 @@ knowledge/raw/*
 !knowledge/raw/README.md
 knowledge/processed/*
 !knowledge/processed/README.md
+# Normalized conversations and extraction candidates still carry de-identified chat text
+knowledge/datasets/drafts/
 
 # Local tool (exclude for now)
 tools/thai-token-optimizer/
