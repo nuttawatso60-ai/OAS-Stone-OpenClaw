@@ -189,8 +189,35 @@ short matched snippets (regex matches, numeric literals), so `knowledge/datasets
 is ignored by Git. Only `normalized` conversations with messages are evaluated. Console
 and error output contain run ids, counts, and paths only.
 
-Next step (not built yet): apply `review_decisions.schema.json` to a run and write
-approved records into the curated datasets.
+## Applying review decisions
+
+A reviewer writes a `review_decisions.schema.json` file for one run (`accept`,
+`reject`, or `edit` with `final_payload`). `scripts/apply_review.js` turns it into
+curated dataset records:
+
+```bash
+node scripts/apply_review.js --run knowledge/datasets/drafts/extraction/<run_id> --review path/to/review.json --dry-run
+node scripts/apply_review.js --run knowledge/datasets/drafts/extraction/<run_id> --review path/to/review.json
+```
+
+Options: `--input <processed_conversations.json>` (default the drafts file),
+`--datasets-dir <dir>` (default `knowledge/datasets`).
+
+Rules:
+
+- `accept` uses the rule's `emit` object as the record, so a rule's `emit` should be a
+  full dataset record (minus `status`). `edit` uses `final_payload`. `captures` are never
+  written to datasets.
+- Every new record is written with `status: "draft"`. Promoting to `approved` is a
+  manual owner step; re-applying a review keeps whatever status the owner set.
+- Candidate files must match the run manifest hashes, and the review `run_id` must match
+  the run; unknown or duplicate candidate decisions are errors.
+- Quotation records without `evidence` get it resolved from the processed input
+  (`source_ref`, `chunk_id`, message range) and default to `classification:
+  "observed_quote"`. The processed file must be byte-identical to the run input.
+- Existing records with the same `id` but different content are a conflict: the run stops
+  and nothing is written. Resolve by hand.
+- No change is made to `data/pricing_rules.json`.
 
 Historical quotations extend `knowledge/datasets/schemas/quotations.schema.json` with
 evidence pointers, `observed_quote` / `candidate_rule` / `exception` classification,
